@@ -1,0 +1,25 @@
+/* Desktop creation table — colgroup widths (table-fixed) */
+.list-table-col-num {
+  width: 3%;
+}
+.list-table-col-name {
+  width: 14%;
+}
+.list-table-col-address {
+  width: 17%;
+}
+.list-table-col-email {
+  width: 16%;
+}
+.list-table-col-gst {
+  width: 14%;
+}
+.list-table-col-pan {
+  width: 11%;
+}
+.list-table-col-state {
+  width: 9%;
+}
+.list-table-col-actions {
+  width: 16%;
+}
