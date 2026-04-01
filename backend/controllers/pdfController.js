@@ -1826,6 +1826,7 @@ import PDFModel from '../models/pdfModel.js';
 import fs from "fs";
 import path from "path";
 import { sendInvoiceEmail } from '../utlils/mailSender.js';
+import { sendInvoiceWhatsApp } from '../utlils/whatsappSender.js';
 
 export const sendPDFEmail = async (req, res) => {
   try {
@@ -2027,7 +2028,7 @@ export const generatePDFBuffer = async (creationData, items, invoiceNumber, disc
       yPosition += billToSpacing;
       doc.text(`PAN Number: ${creationData.panno}`, margin, yPosition);
       yPosition += billToSpacing;
-      doc.text(`State: ${creationData.state}`, margin, yPosition);
+      doc.text(`Mobile: ${creationData.mobile || 'N/A'}`, margin, yPosition); // ✅ added mobile      
       yPosition += (headerSpacing === 'minimal' ? 12 : headerSpacing === 'tight' ? 16 : 20);
 
       const tableTop = yPosition;
@@ -2177,7 +2178,7 @@ export const getTotalPDFCount = async (req, res) => {
 
 export const generateCurrentSession = async (req, res) => {
   try {
-    const { creationId, invoiceNumber, currentSessionItems, discountAmount, discountPercentage, invoiceDate, sendEmail } = req.body;
+    const { creationId, invoiceNumber, currentSessionItems, discountAmount, discountPercentage, invoiceDate, sendEmail, sendWhatsApp } = req.body;
 
     if (!creationId || !currentSessionItems || currentSessionItems.length === 0) {
       return res.status(400).json({
@@ -2252,6 +2253,8 @@ export const generateCurrentSession = async (req, res) => {
 
     await pdfRecord.save();
 
+    const publicBaseUrl = process.env.PUBLIC_BACKEND_URL || `${req.protocol}://${req.get("host")}`;
+
     // Send email if requested and email exists
     let emailResult = {
       sent: false,
@@ -2292,6 +2295,35 @@ export const generateCurrentSession = async (req, res) => {
       }
     }
 
+    let whatsappResult = {
+      sent: false,
+      error: null,
+      recipient: creationData.mobile || null
+    };
+
+    if (sendWhatsApp === true) {
+      if (!creationData.mobile) {
+        whatsappResult.error = 'No mobile number found';
+      } else {
+        try {
+          const waResponse = await sendInvoiceWhatsApp({
+            toMobile: creationData.mobile,
+            creationName: creationData.name,
+            invoiceNumber: finalInvoiceNumber,
+            fileName,
+            pdfId: pdfRecord._id,
+            baseUrl: publicBaseUrl
+          });
+          if (waResponse.success) {
+            whatsappResult.sent = true;
+          }
+        } catch (waError) {
+          console.error('Error sending invoice WhatsApp:', waError?.message || waError);
+          whatsappResult.error = waError.message || 'Unknown WhatsApp error';
+        }
+      }
+    }
+
     // Return JSON response with email status and PDF data
     res.status(200).json({
       status: true,
@@ -2304,6 +2336,11 @@ export const generateCurrentSession = async (req, res) => {
           sent: emailResult.sent,
           error: emailResult.error,
           recipient: creationData.email || null
+        },
+        whatsapp: {
+          sent: whatsappResult.sent,
+          error: whatsappResult.error,
+          recipient: whatsappResult.recipient
         }
       }
     });
@@ -2320,7 +2357,7 @@ export const generateCurrentSession = async (req, res) => {
 
 export const generatePDF = async (req, res) => {
   try {
-    const { creationId, invoiceNumber, discountAmount, discountPercentage, invoiceDate, sendEmail } = req.body;
+    const { creationId, invoiceNumber, discountAmount, discountPercentage, invoiceDate, sendEmail, sendWhatsApp } = req.body;
 
     if (!creationId) {
       return res.status(400).json({
@@ -2402,6 +2439,8 @@ export const generatePDF = async (req, res) => {
 
     await pdfRecord.save();
 
+    const publicBaseUrl = process.env.PUBLIC_BACKEND_URL || `${req.protocol}://${req.get("host")}`;
+
     // Send email if requested and email exists
     let emailResult = {
       sent: false,
@@ -2442,6 +2481,35 @@ export const generatePDF = async (req, res) => {
       }
     }
 
+    let whatsappResult = {
+      sent: false,
+      error: null,
+      recipient: creationData.mobile || null
+    };
+
+    if (sendWhatsApp === true) {
+      if (!creationData.mobile) {
+        whatsappResult.error = 'No mobile number found';
+      } else {
+        try {
+          const waResponse = await sendInvoiceWhatsApp({
+            toMobile: creationData.mobile,
+            creationName: creationData.name,
+            invoiceNumber: finalInvoiceNumber,
+            fileName,
+            pdfId: pdfRecord._id,
+            baseUrl: publicBaseUrl
+          });
+          if (waResponse.success) {
+            whatsappResult.sent = true;
+          }
+        } catch (waError) {
+          console.error('Error sending invoice WhatsApp:', waError?.message || waError);
+          whatsappResult.error = waError.message || 'Unknown WhatsApp error';
+        }
+      }
+    }
+
     // Return JSON response with email status and PDF data
     res.status(200).json({
       status: true,
@@ -2454,6 +2522,11 @@ export const generatePDF = async (req, res) => {
           sent: emailResult.sent,
           error: emailResult.error,
           recipient: creationData.email || null
+        },
+        whatsapp: {
+          sent: whatsappResult.sent,
+          error: whatsappResult.error,
+          recipient: whatsappResult.recipient
         }
       }
     });
